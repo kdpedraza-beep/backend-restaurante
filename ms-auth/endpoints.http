@@ -1,0 +1,43 @@
+@host = http://localhost:8081
+
+### Estado del servicio
+GET {{host}}/
+
+### Login con nombre de usuario
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "admin123"
+}
+
+### Login con correo
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "empleado@restaurante.com",
+    "contrasena": "empleado123"
+}
+
+### Login con credenciales incorrectas (debe responder 401)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "incorrecta"
+}
+
+### Validar sesión (pegue el token que devolvió el login)
+GET {{host}}/auth/validar
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Validar sin token (debe responder 401)
+GET {{host}}/auth/validar
+
+### Logout
+POST {{host}}/auth/logout
+Authorization: Bearer {{login.response.body.$.data.token}}
