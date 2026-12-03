@@ -1,0 +1,120 @@
+@auth = http://localhost:8081
+@host = http://localhost:8083
+
+### 1) Primero iniciar sesión en ms-auth (el token se usa en todas las pruebas)
+# @name login
+POST {{auth}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "admin123"
+}
+
+### Estado del servicio
+GET {{host}}/
+
+### Listar categorías
+GET {{host}}/categorias
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Listar todos los productos
+GET {{host}}/productos
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar por categoría (por id)
+GET {{host}}/productos?categoria_id=2
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar por categoría (por nombre)
+GET {{host}}/productos?categoria=Postres
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Consultar solo los disponibles
+GET {{host}}/productos?disponible=1
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Consultar un producto
+GET {{host}}/productos/1
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Crear producto (debe responder 201)
+# @name crear
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre": "Nachos con queso",
+    "descripcion": "Nachos con queso fundido",
+    "precio": 15000,
+    "categoria_id": 1,
+    "disponible": true
+}
+
+### Editar producto (use el id que devolvió "Crear producto")
+PUT {{host}}/productos/{{crear.response.body.$.data.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "precio": 16500,
+    "disponible": false
+}
+
+### Eliminar producto (use el id que devolvió "Crear producto")
+DELETE {{host}}/productos/{{crear.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### ---------- Pruebas de validación ----------
+
+### Precio en cero (debe responder 422)
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre": "Producto de prueba",
+    "precio": 0,
+    "categoria_id": 1
+}
+
+### Nombre vacío (debe responder 422)
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre": "   ",
+    "precio": 5000,
+    "categoria_id": 1
+}
+
+### Producto duplicado (debe responder 422)
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre": "Limonada Natural",
+    "precio": 9000,
+    "categoria_id": 2
+}
+
+### Categoría inexistente (debe responder 422)
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre": "Producto con categoría falsa",
+    "precio": 9000,
+    "categoria_id": 99
+}
+
+### Sin token (debe responder 401)
+GET {{host}}/productos
+
+### Producto que no existe (debe responder 404)
+GET {{host}}/productos/9999
+Authorization: Bearer {{login.response.body.$.data.token}}
