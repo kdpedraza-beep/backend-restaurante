@@ -1,0 +1,254 @@
+@auth = http://localhost:8081
+@reservas = http://localhost:8082
+@productos = http://localhost:8083
+@host = http://localhost:8084
+
+# Para estas pruebas deben estar encendidos ms-auth (8081), ms-reservas (8082),
+# ms-productos (8083) y ms-pedidos (8084).
+
+### 1) Primero iniciar sesión en ms-auth (el token se usa en todas las pruebas)
+# @name login
+POST {{auth}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "admin123"
+}
+
+### Estado del servicio
+GET {{host}}/
+
+### Listar pedidos
+GET {{host}}/pedidos
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar pedidos por estado
+GET {{host}}/pedidos?estado=pendiente
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Consultar el detalle de un pedido
+GET {{host}}/pedidos/1
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+# =====================================================
+#                  CREAR UN PEDIDO
+# =====================================================
+
+### Pedido para una mesa DISPONIBLE (422). La MESA-1 está disponible.
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 1,
+    "productos": [
+        { "producto_id": 1, "cantidad": 1 }
+    ]
+}
+
+### Poner la MESA-2 como ocupada (esto se hace en ms-reservas, puerto 8082)
+PUT {{reservas}}/mesas/2/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "ocupada"
+}
+
+### Crear pedido (debe responder 201)
+# Hamburguesa x2 = 56000 y Limonada x3 = 24000 -> subtotal y total 80000, cantidad_total 5
+# @name crearPedido
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 2,
+    "productos": [
+        { "producto_id": 1, "cantidad": 2 },
+        { "producto_id": 2, "cantidad": 3 }
+    ]
+}
+
+### Agregar productos al pedido: Cheesecake x1 (el total debe subir a 92000)
+POST {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "productos": [
+        { "producto_id": 3, "cantidad": 1 }
+    ]
+}
+
+### Agregar un producto que ya está en el pedido (suma la cantidad: Limonada pasa de 3 a 4)
+POST {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "productos": [
+        { "producto_id": 2, "cantidad": 1 }
+    ]
+}
+
+### Modificar la cantidad de la primera línea (Hamburguesa pasa a 1)
+PUT {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/productos/{{crearPedido.response.body.$.data.detalles[0].id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "cantidad": 1
+}
+
+### Eliminar la tercera línea (Cheesecake)
+DELETE {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/productos/{{crearPedido.response.body.$.data.detalles[2].id}}
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Ver cómo quedó el pedido
+GET {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Cambiar el estado: en preparación
+PUT {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "en_preparacion"
+}
+
+### Cambiar el estado: entregado
+PUT {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "entregado"
+}
+
+### Agregar productos a un pedido ya entregado (422)
+POST {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "productos": [
+        { "producto_id": 3, "cantidad": 1 }
+    ]
+}
+
+### Cambiar el estado: pagado
+PUT {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "pagado"
+}
+
+### Cambiar el estado de un pedido pagado (422)
+PUT {{host}}/pedidos/{{crearPedido.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "pendiente"
+}
+
+# =====================================================
+#              PRUEBAS DE VALIDACIÓN
+# =====================================================
+
+### Pedido vacío (422)
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 2,
+    "productos": []
+}
+
+### Cantidad menor a uno (422)
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 2,
+    "productos": [
+        { "producto_id": 1, "cantidad": 0 }
+    ]
+}
+
+### Producto que no existe (422)
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 2,
+    "productos": [
+        { "producto_id": 99, "cantidad": 1 }
+    ]
+}
+
+### Mesa que no existe (422)
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 99,
+    "productos": [
+        { "producto_id": 1, "cantidad": 1 }
+    ]
+}
+
+### Poner el Cheesecake como no disponible (esto se hace en ms-productos, puerto 8083)
+PUT {{productos}}/productos/3
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "disponible": false
+}
+
+### Pedir un producto no disponible (422)
+POST {{host}}/pedidos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "mesa_id": 2,
+    "productos": [
+        { "producto_id": 3, "cantidad": 1 }
+    ]
+}
+
+### Devolver el Cheesecake a disponible
+PUT {{productos}}/productos/3
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "disponible": true
+}
+
+### Estado inválido (422)
+PUT {{host}}/pedidos/1/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "terminado"
+}
+
+### Sin token (debe responder 401)
+GET {{host}}/pedidos
+
+### Pedido que no existe (404)
+GET {{host}}/pedidos/9999
+Authorization: Bearer {{login.response.body.$.data.token}}

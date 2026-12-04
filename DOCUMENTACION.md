@@ -182,3 +182,72 @@ Validaciones de mesas: no se permiten mesas duplicadas (mismo número) y la capa
 | 401 | Token ausente, inválido o con sesión inactiva |
 | 404 | La mesa o la reserva no existe |
 | 422 | Datos inválidos. `data.errores` indica el mensaje de cada campo |
+
+---
+
+## ms-pedidos (puerto 8084, base de datos `ms_pedidos_db`)
+
+Todas las rutas (menos `/`) requieren `Authorization: Bearer <token>`.
+
+Además de su propia base de datos, ms-pedidos usa conexiones de **solo lectura** hacia
+`ms_productos_db` (para tomar el nombre y el precio reales de cada producto, y comprobar que esté
+disponible) y hacia `ms_reservas_db` (para consultar el estado de la mesa). El cliente nunca envía precios.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/` | Verifica que el servicio esté en funcionamiento (sin token) |
+| GET | `/pedidos` | Lista los pedidos (con sus productos y su mesa) |
+| GET | `/pedidos?estado=pendiente` | Busca por estado (también `?mesa_id=` y `?fecha=`) |
+| GET | `/pedidos/{id}` | Consulta el detalle de un pedido |
+| POST | `/pedidos` | Crea un pedido con uno o varios productos |
+| POST | `/pedidos/{id}/productos` | Agrega productos a un pedido (suma la cantidad si ya estaba) |
+| PUT | `/pedidos/{id}/productos/{detalle}` | Modifica la cantidad de un producto del pedido |
+| DELETE | `/pedidos/{id}/productos/{detalle}` | Elimina un producto del pedido |
+| PUT | `/pedidos/{id}/estado` | Cambia el estado del pedido |
+
+### POST /pedidos
+
+```json
+{
+  "mesa_id": 2,
+  "productos": [
+    { "producto_id": 1, "cantidad": 2 },
+    { "producto_id": 2, "cantidad": 3 }
+  ]
+}
+```
+
+La fecha y la hora se registran automáticamente (zona horaria de Colombia) y el pedido queda en estado `pendiente`.
+
+### Cálculos automáticos
+
+- `subtotal` de cada línea = precio unitario × cantidad.
+- `subtotal` del pedido = suma de las líneas. `total` es igual al subtotal.
+- `cantidad_total` = suma de las cantidades de todos los productos del pedido.
+
+Se recalculan al crear el pedido y cada vez que se agregan, modifican o eliminan productos.
+
+### Estados del pedido
+
+`pendiente`, `en_preparacion`, `entregado`, `pagado`, `cancelado`.
+
+- Un pedido `pagado` o `cancelado` ya no puede cambiar de estado.
+- Solo se pueden agregar, modificar o quitar productos en pedidos `pendiente` o `en_preparacion`.
+
+### Validaciones
+
+- No se permiten pedidos vacíos.
+- La cantidad de cada producto debe ser un entero mayor o igual a uno.
+- No se permiten pedidos para mesas disponibles (tampoco para mesas fuera de servicio).
+- La mesa y los productos deben existir, y los productos deben estar disponibles.
+- No se puede dejar un pedido sin productos (para eso se cancela el pedido).
+
+### Códigos de respuesta
+
+| Código | Cuándo |
+|---|---|
+| 200 | Consulta, modificación o cambio de estado correctos |
+| 201 | Pedido creado |
+| 401 | Token ausente, inválido o con sesión inactiva |
+| 404 | El pedido o el producto del pedido no existe |
+| 422 | Datos inválidos. `data.errores` indica el mensaje de cada campo |
