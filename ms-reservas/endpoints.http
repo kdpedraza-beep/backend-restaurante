@@ -1,0 +1,281 @@
+@auth = http://localhost:8081
+@host = http://localhost:8082
+
+### 1) Primero iniciar sesión en ms-auth (el token se usa en todas las pruebas)
+# @name login
+POST {{auth}}/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "admin",
+    "contrasena": "admin123"
+}
+
+### Estado del servicio
+GET {{host}}/
+
+# =====================================================
+#                        MESAS
+# =====================================================
+
+### Listar mesas
+GET {{host}}/mesas
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Listar mesas por estado
+GET {{host}}/mesas?estado=disponible
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Consultar una mesa
+GET {{host}}/mesas/1
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Crear mesa (debe responder 201)
+# @name crearMesa
+POST {{host}}/mesas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "numero": "MESA-5",
+    "capacidad": 10,
+    "estado": "disponible"
+}
+
+### Editar mesa: capacidad y estado (use el id que devolvió "Crear mesa")
+PUT {{host}}/mesas/{{crearMesa.response.body.$.data.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "capacidad": 12
+}
+
+### Cambiar estado de la mesa
+PUT {{host}}/mesas/{{crearMesa.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "ocupada"
+}
+
+### Mesa duplicada (debe responder 422)
+POST {{host}}/mesas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "numero": "MESA-1",
+    "capacidad": 2
+}
+
+### Capacidad en cero (debe responder 422)
+POST {{host}}/mesas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "numero": "MESA-9",
+    "capacidad": 0
+}
+
+### Estado inválido (debe responder 422)
+PUT {{host}}/mesas/1/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "libre"
+}
+
+# =====================================================
+#                      RESERVAS
+# =====================================================
+
+### Listar reservas
+GET {{host}}/reservas
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar por fecha
+GET {{host}}/reservas?fecha=2026-06-10
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar por cliente
+GET {{host}}/reservas?cliente=Carlos
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Buscar por estado
+GET {{host}}/reservas?estado=confirmada
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Consultar una reserva
+GET {{host}}/reservas/1
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+### Crear reserva (debe responder 201, estado "pendiente")
+# @name crearReserva
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Karol Pedraza",
+    "telefono_cliente": "3001112233",
+    "cantidad_personas": 4,
+    "fecha": "2027-12-20",
+    "hora": "20:00",
+    "mesa_id": 3,
+    "observaciones": "Cumpleaños"
+}
+
+### Editar reserva: fecha, hora, mesa, personas, observaciones (use el id de "Crear reserva")
+PUT {{host}}/reservas/{{crearReserva.response.body.$.data.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "hora": "21:00",
+    "cantidad_personas": 5,
+    "observaciones": "Cumpleaños, con decoración"
+}
+
+### Confirmar reserva
+PUT {{host}}/reservas/{{crearReserva.response.body.$.data.id}}/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "confirmada"
+}
+
+### Cancelar reserva
+PUT {{host}}/reservas/{{crearReserva.response.body.$.data.id}}/cancelar
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+# =====================================================
+#              PRUEBAS DE VALIDACIÓN
+# =====================================================
+
+### Fecha pasada (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Cliente Pasado",
+    "telefono_cliente": "3000000000",
+    "cantidad_personas": 2,
+    "fecha": "2020-01-01",
+    "hora": "19:00",
+    "mesa_id": 1
+}
+
+### Supera la capacidad de la mesa: MESA-1 es de 2 personas (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Cliente Grande",
+    "telefono_cliente": "3000000000",
+    "cantidad_personas": 5,
+    "fecha": "2027-12-21",
+    "hora": "19:00",
+    "mesa_id": 1
+}
+
+### Doble reserva: crear primero esta reserva (debe responder 201)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Primer Cliente",
+    "telefono_cliente": "3000000001",
+    "cantidad_personas": 2,
+    "fecha": "2027-12-22",
+    "hora": "19:00",
+    "mesa_id": 2
+}
+
+### Doble reserva: misma mesa, fecha y hora (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Segundo Cliente",
+    "telefono_cliente": "3000000002",
+    "cantidad_personas": 2,
+    "fecha": "2027-12-22",
+    "hora": "19:00",
+    "mesa_id": 2
+}
+
+### Poner la MESA-4 fuera de servicio
+PUT {{host}}/mesas/4/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "fuera_servicio"
+}
+
+### Reservar una mesa fuera de servicio (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Cliente Mesa Mala",
+    "telefono_cliente": "3000000003",
+    "cantidad_personas": 2,
+    "fecha": "2027-12-23",
+    "hora": "19:00",
+    "mesa_id": 4
+}
+
+### Devolver la MESA-4 a disponible
+PUT {{host}}/mesas/4/estado
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "estado": "disponible"
+}
+
+### Nombre del cliente vacío (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "  ",
+    "telefono_cliente": "3000000004",
+    "cantidad_personas": 2,
+    "fecha": "2027-12-24",
+    "hora": "19:00",
+    "mesa_id": 2
+}
+
+### Mesa inexistente (debe responder 422)
+POST {{host}}/reservas
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.token}}
+
+{
+    "nombre_cliente": "Cliente Mesa Falsa",
+    "telefono_cliente": "3000000005",
+    "cantidad_personas": 2,
+    "fecha": "2027-12-24",
+    "hora": "19:00",
+    "mesa_id": 99
+}
+
+### Sin token (debe responder 401)
+GET {{host}}/reservas
+
+### Reserva que no existe (debe responder 404)
+GET {{host}}/reservas/9999
+Authorization: Bearer {{login.response.body.$.data.token}}

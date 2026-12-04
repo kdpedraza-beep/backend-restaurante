@@ -113,3 +113,72 @@ Cuerpo:
 | 401 | Token ausente, inválido o con sesión inactiva |
 | 404 | El producto no existe |
 | 422 | Datos inválidos. `data.errores` indica el mensaje de cada campo |
+
+---
+
+## ms-reservas (puerto 8082, base de datos `ms_reservas_db`)
+
+Todas las rutas (menos `/`) requieren `Authorization: Bearer <token>`, igual que en ms-productos.
+
+### Mesas
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/` | Verifica que el servicio esté en funcionamiento (sin token) |
+| GET | `/mesas` | Lista las mesas (capacidad y estado actual) |
+| GET | `/mesas?estado=disponible` | Filtra por estado |
+| GET | `/mesas/{id}` | Consulta una mesa |
+| POST | `/mesas` | Crea una mesa: `numero`, `capacidad`, `estado` (opcional, por defecto `disponible`) |
+| PUT | `/mesas/{id}` | Edita la `capacidad` y/o el `estado` |
+| PUT | `/mesas/{id}/estado` | Cambia el estado: `disponible`, `reservada`, `ocupada`, `fuera_servicio` |
+
+Validaciones de mesas: no se permiten mesas duplicadas (mismo número) y la capacidad debe ser mayor a cero.
+
+### Reservas
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/reservas` | Lista las reservas (con su mesa) |
+| GET | `/reservas?fecha=AAAA-MM-DD` | Busca por fecha |
+| GET | `/reservas?cliente=Carlos` | Busca por cliente (coincidencia parcial) |
+| GET | `/reservas?estado=confirmada` | Busca por estado |
+| GET | `/reservas/{id}` | Consulta una reserva |
+| POST | `/reservas` | Crea una reserva (siempre queda en estado `pendiente`) |
+| PUT | `/reservas/{id}` | Edita fecha, hora, mesa, cantidad de personas y observaciones |
+| PUT | `/reservas/{id}/estado` | Cambia el estado: `pendiente`, `confirmada`, `cancelada`, `finalizada` |
+| PUT | `/reservas/{id}/cancelar` | Cancela la reserva |
+
+### POST /reservas
+
+```json
+{
+  "nombre_cliente": "Karol Pedraza",
+  "telefono_cliente": "3001112233",
+  "cantidad_personas": 4,
+  "fecha": "2027-12-20",
+  "hora": "20:00",
+  "mesa_id": 3,
+  "observaciones": "Cumpleaños"
+}
+```
+
+`fecha` usa el formato `AAAA-MM-DD`, `hora` usa `HH:MM` y `observaciones` es opcional.
+
+### Validaciones de reservas
+
+- No se permiten reservas en fechas u horas pasadas (zona horaria de Colombia).
+- No se permite reservar mesas fuera de servicio.
+- La cantidad de personas no puede superar la capacidad de la mesa.
+- No se permite doble reserva para la misma mesa, fecha y hora (las reservas canceladas no cuentan).
+- Una reserva cancelada o finalizada ya no se puede modificar.
+- Al editar, solo se revisan las reglas que dependen de lo que cambió.
+
+### Códigos de respuesta
+
+| Código | Cuándo |
+|---|---|
+| 200 | Consulta, edición, cambio de estado o cancelación correctos |
+| 201 | Mesa o reserva creada |
+| 401 | Token ausente, inválido o con sesión inactiva |
+| 404 | La mesa o la reserva no existe |
+| 422 | Datos inválidos. `data.errores` indica el mensaje de cada campo |
